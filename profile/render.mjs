@@ -218,19 +218,50 @@ async function about(th) {
   return card(w, h, th, b, { title: `~/${config.username} $ git log --graph --oneline`, alt: 'About me as a git log: ' + items.map(i => i.message).join('; ') });
 }
 
+// Aurora: soft blurred blobs drifting behind a card's content.
+function aurora(th, w, h, id, dark) {
+  const op = dark ? 0.55 : 0.32;
+  const blobs = [
+    { cx: w * 0.18, cy: h * 1.05, rx: w * 0.22, ry: h * 0.45, c: th.sq[2], a: 'dA', d: 0 },
+    { cx: w * 0.52, cy: h * 1.0, rx: w * 0.2, ry: h * 0.4, c: th.sq[3], a: 'dB', d: -4 },
+    { cx: w * 0.85, cy: h * 0.95, rx: w * 0.2, ry: h * 0.45, c: th.sq[4], a: 'dA', d: -8 },
+  ];
+  return `<defs><filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.round(h / 5)}"/></filter><clipPath id="${id}c"><rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="13"/></clipPath></defs>` +
+    `<g clip-path="url(#${id}c)"><g filter="url(#${id}b)" opacity="${op}">` +
+    blobs.map(o => `<ellipse cx="${r2(o.cx)}" cy="${r2(o.cy)}" rx="${r2(o.rx)}" ry="${r2(o.ry)}" fill="${o.c}" class="${o.a}" style="animation-delay:${o.d}s"/>`).join('') +
+    `</g></g>`;
+}
+const AURORA_CSS = `.dA,.dB{transform-box:view-box;animation:12s ease-in-out infinite alternate}.dA{animation-name:dA}.dB{animation-name:dB}
+@keyframes dA{0%{transform:translate(0,0)}50%{transform:translate(90px,-25px)}100%{transform:translate(-60px,-10px)}}
+@keyframes dB{0%{transform:translate(0,-10px)}50%{transform:translate(-110px,10px)}100%{transform:translate(70px,-30px)}}
+@media (prefers-reduced-motion:reduce){.dA,.dB{animation:none!important}}`;
+
+function stackIcon(name) {
+  return config.stack.find(s => s.name.toLowerCase() === name.toLowerCase())?.icon || '';
+}
+
 async function stack(th) {
-  const items = config.stack.slice(0, 16);
-  const per = 8, slot = (FULL - 64) / per, tile = slot - 16;
-  const rows = Math.ceil(items.length / per), top = 72, w = FULL, h = top + rows * slot + 16;
-  let b = '';
-  items.forEach((it, i) => {
-    const cx = 32 + (i % per) * slot + 8, cy = top + Math.floor(i / per) * slot;
-    const d = 0.2 + i * 0.16;
-    b += `<g class="f" ${delay(d)}><rect x="${r2(cx)}" y="${r2(cy)}" width="${r2(tile)}" height="${r2(tile)}" rx="10" fill="${th.sq[0]}" stroke="${th.border}" stroke-width="1.5"/>`;
-    b += icon(it.icon, cx + tile / 2 - 22, cy + 22, 44, th.sq[3]);
-    b += text(cx + tile / 2, cy + tile - 18, it.name, { size: 14, fill: th.text, anchor: 'middle', cls: '' }) + '</g>';
+  const groups = Object.entries(config.techStack || { stack: config.stack.map(s => s.name) });
+  const w = FULL, rowH = 58, top = 84, h = top + groups.length * rowH + 34;
+  const dark = th === THEMES.dark;
+  let b = aurora(th, w, h, 'ts', dark);
+  b += text(40, 52, 'TECH STACK', { size: 13, fill: th.sub, weight: 700, cls: 'fd', d: 0, extra: 'letter-spacing="4"' });
+  let k = 0;
+  groups.forEach(([label, items], gi) => {
+    const y = top + gi * rowH;
+    b += text(40, y + 23, label.toUpperCase(), { size: 12, fill: th.sq[3], weight: 700, cls: 'fd', d: 0.1 + gi * 0.15, extra: 'letter-spacing="2.5"' });
+    let x = 250;
+    for (const name of items) {
+      const slug = stackIcon(name);
+      const cw = 16 + 18 + 9 + charW(15) * name.length + 16;
+      if (x + cw > w - 32) break;
+      const ic = slug ? icon(slug, x + 16, y + 9, 18, th.sq[3]) : `<rect x="${r2(x + 19)}" y="${y + 12}" width="12" height="12" rx="3" fill="${th.sq[3]}"/>`;
+      b += `<g class="p" ${delay(0.3 + k++ * 0.09)}><rect x="${r2(x)}" y="${y}" width="${r2(cw)}" height="36" rx="9" fill="${th.bg}" fill-opacity="0.75" stroke="${th.border}" stroke-width="1.5"/>${ic}${text(x + 43, y + 23, name, { size: 15, fill: th.text, weight: 700, cls: '' })}</g>`;
+      x += cw + 10;
+    }
   });
-  return card(w, h, th, b, { title: 'stack', alt: 'Stack: ' + items.map(i => i.name).join(', ') });
+  const svg = await card(w, h, th, b, { alt: 'Tech stack: ' + groups.map(([l, i]) => `${l}: ${i.join(', ')}`).join('; ') });
+  return svg.replace('</style>', AURORA_CSS + '</style>');
 }
 
 async function stats(th) {
@@ -355,20 +386,53 @@ async function project(th, p, w) {
   return card(w, h, th, b, { alt: `${p.name}: ${p.description}` });
 }
 
-const LINKS = {
-  instagram: { label: 'Instagram', icon: 'instagram', href: v => v },
-  github: { label: 'GitHub', icon: 'github', href: v => v },
-  linkedin: { label: 'LinkedIn', icon: '', href: v => v },
-  email: { label: 'Email', icon: 'gmail', href: v => 'mailto:' + v },
+const LINE_ICONS = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+  box: '<path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2z"/><path d="M4 7.2l8 4.4 8-4.4M12 11.6v9.6"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6l8.5 7 8.5-7"/>',
+  linkedin: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V17M8 7.2v.1M12 17v-6.5M12 13.5c0-1.8 1-3 2.5-3s2.5 1 2.5 3V17"/>',
 };
+const LINKS = {
+  github: { label: 'GitHub', icon: 'github', href: v => v },
+  website: { label: 'Website', line: 'globe', href: v => v },
+  hyperbox: { label: 'HyperBox', line: 'box', href: v => v },
+  instagram: { label: 'Instagram', icon: 'instagram', href: v => v },
+  linkedin: { label: 'LinkedIn', line: 'linkedin', href: v => v },
+  email: { label: 'Email', line: 'mail', href: v => 'mailto:' + v },
+};
+const PILL_H = 48;
+const pillW = key => Math.round(22 + 22 + 10 + charW(16) * LINKS[key].label.length + 24);
+
+// Animated pill button: a gradient border that flows around it, a soft pulsing glow and a hover-free shine.
 async function linkBtn(th, key) {
-  const L = LINKS[key], w = 300, h = 90;
-  let b = '';
-  if (key === 'linkedin') b += `<g class="p" ${delay(0.2)}><rect x="34" y="27" width="36" height="36" rx="6" fill="${th.sq[3]}"/>${text(52, 52, 'in', { size: 20, fill: th.bg, weight: 700, anchor: 'middle', cls: '' })}</g>`;
-  else b += `<g class="p" ${delay(0.2)}>${icon(L.icon, 34, 27, 36, th.sq[3])}</g>`;
-  b += text(90, 54, L.label, { size: 20, fill: th.text, weight: 700, cls: 'fd', d: 0.4 });
-  for (let i = 0; i < 3; i++) b += sq(w - 40 - i * 16, 39, 12, th.sq[4 - i], 'p', 0.5 + i * 0.1, 2);
-  return card(w, h, th, b, { alt: L.label });
+  const L = LINKS[key], w = pillW(key), h = PILL_H, r = h / 2;
+  const dark = th === THEMES.dark;
+  const ic = L.icon
+    ? icon(L.icon, 22, (h - 22) / 2, 22, th.text)
+    : `<g transform="translate(22 ${(h - 22) / 2}) scale(${r2(22 / 24)})" fill="none" stroke="${th.text}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LINE_ICONS[L.line]}</g>`;
+  const body =
+    `<defs>
+      <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${w}" y2="0" spreadMethod="repeat">
+        <stop offset="0" stop-color="${th.sq[4]}"/><stop offset=".33" stop-color="${th.sq[2]}"/><stop offset=".66" stop-color="${th.sq[3]}"/><stop offset="1" stop-color="${th.sq[4]}"/>
+      </linearGradient>
+      <linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity="${dark ? 0.16 : 0.4}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="ring"><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="#fff"/><rect x="2.5" y="2.5" width="${w - 5}" height="${h - 5}" rx="${r - 2.5}" fill="#000"/></mask>
+      <clipPath id="in"><rect x="2.5" y="2.5" width="${w - 5}" height="${h - 5}" rx="${r - 2.5}"/></clipPath>
+    </defs>
+    <rect x="2.5" y="2.5" width="${w - 5}" height="${h - 5}" rx="${r - 2.5}" fill="${dark ? '#0B0712' : th.bg}"/>
+    <g clip-path="url(#in)"><rect x="0" y="0" width="${w}" height="${h}" fill="${th.sq[3]}" class="gl"/><rect x="${-w}" y="0" width="${w * 0.6}" height="${h}" fill="url(#sh)" class="sh"/></g>
+    <g mask="url(#ring)"><rect x="${-w}" y="0" width="${w * 3}" height="${h}" fill="url(#g)" class="fl"/></g>
+    ${ic}
+    <text x="54" y="${h / 2 + 5.5}" font-size="16" font-weight="700" fill="${th.text}">${esc(L.label)}</text>`;
+  const css = await fontCss(body.replace(/<text([^>]*)>/, '<text$1>'));
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img"><title>${esc(L.label)}</title><style>${css}
+text{font-family:'JBM',ui-monospace,monospace}
+.fl{animation:fl 3s linear infinite}.gl{opacity:.08;animation:gl 3s ease-in-out infinite alternate}.sh{animation:sh 4.5s ease-in-out infinite}
+@keyframes fl{to{transform:translateX(${w}px)}}
+@keyframes gl{from{opacity:.05}to{opacity:${dark ? 0.2 : 0.14}}}
+@keyframes sh{0%,55%{transform:translateX(0)}100%{transform:translateX(${w * 2.6}px)}}
+@media (prefers-reduced-motion:reduce){.fl,.gl,.sh{animation:none!important}}
+</style>${body}</svg>`;
 }
 
 async function footer(th) {
@@ -416,12 +480,14 @@ const lines = [
   '',
   pic('header', '100%', `${config.name}: ${config.role}`),
   pic('about', '100%', 'About me'),
-  pic('stack', '100%', 'My stack: ' + config.stack.map(s => s.name).join(', ')),
+  pic('stack', '100%', 'Tech stack: ' + Object.values(config.techStack || {}).flat().join(', ')),
   pic('stats', '49%', 'GitHub stats') + ' ' + pic('languages', '49%', 'Languages I use'),
   pic('streak', '100%', 'Contribution streak'),
   pic('projects', '100%', 'Projects'),
   projs.map((p, i) => `<a href="${esc(p.link)}">${pic(`project-${i + 1}`, projW === FULL ? '100%' : '49%', `${p.name}: ${p.description}`)}</a>`).join(' '),
-  linkKeys.map(k => `<a href="${esc(LINKS[k].href(config.links[k]))}">${pic(`link-${k}`, '23%', LINKS[k].label)}</a>`).join(' '),
+  '',
+  '<p align="center">' + linkKeys.map(k => `<a href="${esc(LINKS[k].href(config.links[k]))}">${pic(`link-${k}`, String(pillW(k)), LINKS[k].label)}</a>`).join('&nbsp;') + '</p>',
+  '',
   pic('footer', '100%', 'git push origin main: Everything up-to-date'),
   '',
   '</div>',

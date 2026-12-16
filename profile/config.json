@@ -37,9 +37,16 @@
       "tags": ["kvm", "qemu", "gtk3"]
     }
   ],
+  "techStack": {
+    "languages": ["Python", "Lua", "Luau", "JavaScript", "Bash", "HTML"],
+    "frameworks": ["GTK", "Electron", "Node.js", "Roblox"],
+    "platforms": ["Linux", "KVM", "QEMU", "Ubuntu", "Arch", "Fedora", "Git"]
+  },
   "links": {
-    "instagram": "",
     "github": "https://github.com/il4pt",
+    "website": "https://il4pt.dev",
+    "hyperbox": "https://github.com/il4pt/HyperBox",
+    "instagram": "",
     "linkedin": "",
     "email": ""
   }
