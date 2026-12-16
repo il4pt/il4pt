@@ -250,7 +250,7 @@ async function stats(th) {
     b += text(x + bw / 2, topY, fmt(n), { size: 22, fill: th.text, weight: 700, anchor: 'middle', cls: 'fd', d: 0.3 + i * 0.3 + blocks * 0.08 });
     b += text(x + bw / 2, base + 30, label, { size: 15, fill: th.sub, anchor: 'middle', cls: 'fd', d: 0.2 });
   });
-  return card(w, h, th, b, { title: 'stats', label: sample, alt: `Stats: ${list[0][1]} ${list[0][0] === 'contribs' ? 'contributions' : 'commits'},${s.prs} pull requests, ${s.issues} issues, ${s.stars} stars, ${s.repos} repos` });
+  return card(w, h, th, b, { title: 'stats', label: sample, alt: `Stats: ${list[0][1]} ${list[0][0] === 'contribs' ? 'contributions' : 'commits'}, ${s.prs} pull requests, ${s.issues} issues, ${s.stars} stars, ${s.repos} repos` });
 }
 
 function percents(langs) {
