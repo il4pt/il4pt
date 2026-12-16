@@ -35,6 +35,13 @@
       "description": "Fast, modern and lightweight virtual machine manager for Linux: VirtualBox ease of use with native KVM/QEMU performance.",
       "language": "Python",
       "tags": ["kvm", "qemu", "gtk3"]
+    },
+    {
+      "name": "HoverDock",
+      "link": "https://hoverdock.wtf",
+      "description": "My web project, live at hoverdock.wtf.",
+      "language": "Web",
+      "tags": ["hoverdock.wtf"]
     }
   ],
   "techStack": {
