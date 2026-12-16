@@ -1,13 +1,13 @@
 {
   "username": "il4pt",
   "name": "IL4PT",
-  "role": "Linux & desktop tools developer",
+  "role": "Linux tools & Roblox developer",
   "location": "",
   "logo": "logo.png",
   "about": [
     { "message": "feat: building HyperBox, a fast KVM/QEMU VM manager", "date": "now" },
-    { "message": "feat: SPICE live console with 1:1 mouse & keyboard", "date": "this month" },
-    { "message": "feat: new VM wizard with ISO-based OS detection", "date": "Sep 2026" },
+    { "message": "feat: Roblox dev tools in Lua/Luau (Dex++ Soft Dark, SaveInstance)", "date": "Oct 2026" },
+    { "message": "feat: HyperBox SPICE live console & new VM wizard", "date": "Sep 2026" },
     { "message": "init: started building on GitHub", "date": "2026" }
   ],
   "stack": [
@@ -26,7 +26,7 @@
     { "name": "Lua", "icon": "lua" },
     { "name": "HTML", "icon": "html5" },
     { "name": "Git", "icon": "git" },
-    { "name": "VS Code", "icon": "" }
+    { "name": "Roblox", "icon": "roblox" }
   ],
   "projects": [
     {

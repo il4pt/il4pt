@@ -15,8 +15,8 @@ const config = JSON.parse(await readFile(path.join(here, 'config.json'), 'utf8')
 
 // ---------- theme ----------
 const THEMES = {
-  light: { bg: '#FBF3EC', border: '#EAD3CC', text: '#1E0B0C', sub: '#7A5E5A', sq: ['#F1E2DD', '#F7C6BF', '#F08A80', '#E1141A', '#9A0B10'] },
-  dark: { bg: '#140A0B', border: '#2E1A1C', text: '#FBF3EC', sub: '#A98F8B', sq: ['#24100F', '#5A0D12', '#9A1218', '#E1141A', '#FF5A5E'] },
+  light: { bg: '#F7F3FC', border: '#DFD3EF', text: '#160B22', sub: '#6E5E82', sq: ['#ECE3F5', '#D8C4F7', '#B18AF0', '#8B2FE6', '#5A0BA8'] },
+  dark: { bg: '#0F0A16', border: '#251A32', text: '#F5F0FC', sub: '#A493BA', sq: ['#1A1124', '#3B1466', '#6420A8', '#8B2FE6', '#B68CFF'] },
 };
 const T = 12; // loop length in seconds
 const FULL = 1280, HALF = 630;
@@ -235,7 +235,7 @@ async function stack(th) {
 
 async function stats(th) {
   const s = data.stats;
-  const list = [['commits', s.commits], ['PRs', s.prs], ['issues', s.issues], ['stars', s.stars], ['repos', s.repos]];
+  const list = [s.contributions != null ? ['contribs', s.contributions] : ['commits', s.commits], ['PRs', s.prs], ['issues', s.issues], ['stars', s.stars], ['repos', s.repos]];
   const w = HALF, h = 400, base = 330, bw = 70, bh = 18, gap = 4;
   const max = Math.max(...list.map(l => l[1]), 1);
   let b = '';
@@ -250,7 +250,7 @@ async function stats(th) {
     b += text(x + bw / 2, topY, fmt(n), { size: 22, fill: th.text, weight: 700, anchor: 'middle', cls: 'fd', d: 0.3 + i * 0.3 + blocks * 0.08 });
     b += text(x + bw / 2, base + 30, label, { size: 15, fill: th.sub, anchor: 'middle', cls: 'fd', d: 0.2 });
   });
-  return card(w, h, th, b, { title: 'stats', label: sample, alt: `Stats: ${s.commits} commits, ${s.prs} pull requests, ${s.issues} issues, ${s.stars} stars, ${s.repos} repos` });
+  return card(w, h, th, b, { title: 'stats', label: sample, alt: `Stats: ${list[0][1]} ${list[0][0] === 'contribs' ? 'contributions' : 'commits'},${s.prs} pull requests, ${s.issues} issues, ${s.stars} stars, ${s.repos} repos` });
 }
 
 function percents(langs) {

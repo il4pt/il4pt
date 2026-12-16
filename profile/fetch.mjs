@@ -58,12 +58,14 @@ const to = new Date();
 const from = new Date(to); from.setFullYear(to.getFullYear() - 1);
 const u = (await gql(userQuery, { login, from: from.toISOString(), to: to.toISOString() })).user;
 
-// All-time commits: sum each year since the account was created.
-let commits = 0;
+// All-time numbers: sum each year since the account was created.
+// contributionCalendar totals include private work when "Private contributions" is on in the profile.
+let commits = 0, contributions = 0;
 for (let y = new Date(u.createdAt).getUTCFullYear(); y <= to.getUTCFullYear(); y++) {
   const f = new Date(Date.UTC(y, 0, 1)), t = y === to.getUTCFullYear() ? to : new Date(Date.UTC(y, 11, 31, 23, 59, 59));
-  const d = await gql(`query($login:String!,$from:DateTime,$to:DateTime){user(login:$login){contributionsCollection(from:$from,to:$to){totalCommitContributions restrictedContributionsCount}}}`, { login, from: f.toISOString(), to: t.toISOString() });
+  const d = await gql(`query($login:String!,$from:DateTime,$to:DateTime){user(login:$login){contributionsCollection(from:$from,to:$to){totalCommitContributions contributionCalendar{totalContributions}}}}`, { login, from: f.toISOString(), to: t.toISOString() });
   commits += d.user.contributionsCollection.totalCommitContributions;
+  contributions += d.user.contributionsCollection.contributionCalendar.totalContributions;
 }
 
 let stars = 0, repoCount = 0, after = null;
@@ -86,7 +88,7 @@ const days = u.contributionsCollection.contributionCalendar.weeks.flatMap(w => w
 
 const data = {
   fetchedAt: to.toISOString(),
-  stats: { commits, prs: u.pullRequests.totalCount, issues: u.issues.totalCount, stars, repos: repoCount, followers: u.followers.totalCount },
+  stats: { contributions, commits, prs: u.pullRequests.totalCount, issues: u.issues.totalCount, stars, repos: repoCount, followers: u.followers.totalCount },
   totalContributions: u.contributionsCollection.contributionCalendar.totalContributions,
   days,
   languages: Object.entries(langs).map(([name, v]) => ({ name, size: v.size, color: v.color })).sort((a, b) => b.size - a.size),
