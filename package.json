@@ -1,0 +1,16 @@
+{
+  "name": "il4pt-profile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node profile/fetch.mjs",
+    "render": "node profile/render.mjs",
+    "build": "node profile/fetch.mjs && node profile/render.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "sharp": "0.34.3",
+    "simple-icons": "15.10.0",
+    "subset-font": "2.4.0"
+  }
+}
