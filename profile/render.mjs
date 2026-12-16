@@ -1,5 +1,5 @@
 // Draws every profile card (light + dark) into profile/cards/ and writes README.md.
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -161,7 +161,7 @@ const LOGO = await logoLevels();
 // ---------- cards ----------
 async function header(th) {
   const w = FULL, h = 360;
-  let b = '';
+  let b = aurora(th, w, h, 'hd', th === THEMES.dark);
   // logo
   const cell = 11, gx = 36, gy = (h - LOGO_ROWS * cell) / 2;
   const r = rng(7);
@@ -218,23 +218,46 @@ async function about(th) {
   return card(w, h, th, b, { title: `~/${config.username} $ git log --graph --oneline`, alt: 'About me as a git log: ' + items.map(i => i.message).join('; ') });
 }
 
-// Aurora: soft blurred blobs drifting behind a card's content.
+// Aurora glow: six radial-gradient blobs along the bottom edge, each floating on its own loop
+// (slow / medium / fast / diagonal / wave / pulse). Self-contained: returns markup with its own <style>.
 function aurora(th, w, h, id, dark) {
-  const op = dark ? 0.55 : 0.32;
-  const blobs = [
-    { cx: w * 0.18, cy: h * 1.05, rx: w * 0.22, ry: h * 0.45, c: th.sq[2], a: 'dA', d: 0 },
-    { cx: w * 0.52, cy: h * 1.0, rx: w * 0.2, ry: h * 0.4, c: th.sq[3], a: 'dB', d: -4 },
-    { cx: w * 0.85, cy: h * 0.95, rx: w * 0.2, ry: h * 0.45, c: th.sq[4], a: 'dA', d: -8 },
+  const k = w / 860, kh = Math.min(h / 168, 1.6), a = dark ? 1 : 0.55;
+  const cols = [
+    [[128, 40, 230, 0.68], [96, 24, 190, 0.30]],
+    [[90, 60, 255, 0.55], [70, 45, 215, 0.22]],
+    [[150, 90, 255, 0.42], [120, 70, 225, 0.16]],
+    [[190, 140, 255, 0.32]],
+    [[110, 30, 210, 0.42]],
+    [[140, 90, 255, 0.35]],
   ];
-  return `<defs><filter id="${id}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.round(h / 5)}"/></filter><clipPath id="${id}c"><rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="13"/></clipPath></defs>` +
-    `<g clip-path="url(#${id}c)"><g filter="url(#${id}b)" opacity="${op}">` +
-    blobs.map(o => `<ellipse cx="${r2(o.cx)}" cy="${r2(o.cy)}" rx="${r2(o.rx)}" ry="${r2(o.ry)}" fill="${o.c}" class="${o.a}" style="animation-delay:${o.d}s"/>`).join('') +
-    `</g></g>`;
+  const rgba = ([r, g, b, o], m = 1) => `rgba(${r},${g},${b},${r2(o * a * m)})`;
+  const grads = cols.map((c, i) => {
+    const [c0, c1] = c;
+    return `<radialGradient id="${id}g${i}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${rgba(c0)}"/>` +
+      (c1 ? `<stop offset="45%" stop-color="${rgba(c1)}"/>` : '') +
+      `<stop offset="70%" stop-color="${rgba(c1 || c0, 0)}"/></radialGradient>`;
+  }).join('');
+  const blobs = [
+    [170, 168, 260, 170], [320, 178, 220, 140], [460, 178, 190, 130],
+    [590, 188, 160, 110], [750, 188, 140, 100], [420, 138, 100, 80],
+  ];
+  const els = blobs.map(([cx, cy, rx, ry], i) =>
+    `<ellipse class="${id}e${i}" cx="${r2(cx * k)}" cy="${r2(h - (168 - cy) * kh)}" rx="${r2(rx * k)}" ry="${r2(ry * kh)}" fill="url(#${id}g${i})"/>`).join('');
+  const px = n => r2(n * k) + 'px';
+  const css = `<style>
+@keyframes ${id}s{0%,100%{transform:translateX(0);opacity:.8}50%{transform:translateX(${px(350)});opacity:1}}
+@keyframes ${id}m{0%,100%{transform:translateX(0);opacity:.7}50%{transform:translateX(${px(-250)});opacity:1}}
+@keyframes ${id}f{0%,100%{transform:translateX(0);opacity:.9}50%{transform:translateX(${px(200)});opacity:.6}}
+@keyframes ${id}d{0%,100%{transform:translate(0,0);opacity:.75}50%{transform:translate(${px(120)},${r2(30 * kh)}px);opacity:1}}
+@keyframes ${id}w{0%,100%{transform:translateX(0);opacity:.65}33%{transform:translateX(${px(-160)});opacity:.9}66%{transform:translateX(${px(80)});opacity:1}}
+@keyframes ${id}p{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.3);opacity:.4}}
+.${id}e0{animation:${id}s 9s ease-in-out infinite}.${id}e1{animation:${id}m 12s ease-in-out infinite}
+.${id}e2{animation:${id}f 8s ease-in-out infinite}.${id}e3{animation:${id}d 11s ease-in-out infinite reverse}
+.${id}e4{animation:${id}w 14s ease-in-out infinite reverse}.${id}e5{transform-box:fill-box;transform-origin:center;animation:${id}p 6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){[class^="${id}e"]{animation:none!important}}
+</style>`;
+  return `<defs>${grads}<clipPath id="${id}c"><rect x="2" y="2" width="${w - 4}" height="${h - 4}" rx="13"/></clipPath></defs>${css}<g clip-path="url(#${id}c)">${els}</g>`;
 }
-const AURORA_CSS = `.dA,.dB{transform-box:view-box;animation:12s ease-in-out infinite alternate}.dA{animation-name:dA}.dB{animation-name:dB}
-@keyframes dA{0%{transform:translate(0,0)}50%{transform:translate(90px,-25px)}100%{transform:translate(-60px,-10px)}}
-@keyframes dB{0%{transform:translate(0,-10px)}50%{transform:translate(-110px,10px)}100%{transform:translate(70px,-30px)}}
-@media (prefers-reduced-motion:reduce){.dA,.dB{animation:none!important}}`;
 
 function stackIcon(name) {
   return config.stack.find(s => s.name.toLowerCase() === name.toLowerCase())?.icon || '';
@@ -260,8 +283,7 @@ async function stack(th) {
       x += cw + 10;
     }
   });
-  const svg = await card(w, h, th, b, { alt: 'Tech stack: ' + groups.map(([l, i]) => `${l}: ${i.join(', ')}`).join('; ') });
-  return svg.replace('</style>', AURORA_CSS + '</style>');
+  return card(w, h, th, b, { alt: 'Tech stack: ' + groups.map(([l, i]) => `${l}: ${i.join(', ')}`).join('; ') });
 }
 
 async function stats(th) {
@@ -367,7 +389,7 @@ async function projectsHead(th) {
 }
 
 async function project(th, p, w) {
-  const h = 210;
+  const h = 226;
   let b = '';
   b += text(32, 58, p.name, { size: 26, fill: th.text, weight: 700, cls: 'fd', d: 0.2 });
   b += sq(w - 52, 34, 20, th.sq[4], 'p', 0.1, 4) + sq(w - 78, 34, 20, th.sq[3], 'p', 0.2, 4) + sq(w - 104, 34, 20, th.sq[2], 'p', 0.3, 4);
@@ -375,12 +397,12 @@ async function project(th, p, w) {
     b += text(32, 96 + i * 24, l, { size: 16, fill: th.sub, cls: 'fd', d: 0.4 + i * 0.1 });
   });
   let x = 32;
-  b += sq(x, 168, 14, th.sq[3], 'p', 0.8, 3);
-  b += text(x + 22, 180, p.language, { size: 15, fill: th.text, cls: 'fd', d: 0.8 });
+  b += sq(x, 184, 14, th.sq[3], 'p', 0.8, 3);
+  b += text(x + 22, 196, p.language, { size: 15, fill: th.text, cls: 'fd', d: 0.8 });
   x += 22 + charW(15) * p.language.length + 24;
   (p.tags || []).slice(0, 3).forEach((t, i) => {
     const tw = charW(13) * t.length + 20;
-    b += `<g class="p" ${delay(1 + i * 0.15)}><rect x="${r2(x)}" y="161" width="${r2(tw)}" height="26" rx="13" fill="${th.sq[0]}" stroke="${th.border}"/>${text(x + tw / 2, 179, t, { size: 13, fill: th.sq[3], anchor: 'middle', cls: '' })}</g>`;
+    b += `<g class="p" ${delay(1 + i * 0.15)}><rect x="${r2(x)}" y="177" width="${r2(tw)}" height="26" rx="13" fill="${th.sq[0]}" stroke="${th.border}"/>${text(x + tw / 2, 195, t, { size: 13, fill: th.sq[3], anchor: 'middle', cls: '' })}</g>`;
     x += tw + 10;
   });
   return card(w, h, th, b, { alt: `${p.name}: ${p.description}` });
@@ -437,7 +459,7 @@ text{font-family:'JBM',ui-monospace,monospace}
 
 async function footer(th) {
   const w = FULL, h = 200, n = 40, c = (w - 64) / n;
-  let b = '';
+  let b = aurora(th, w, h, 'ft', th === THEMES.dark);
   b += text(32, 58, `$ git push origin main`, { size: 20, fill: th.text, weight: 700, cls: 'fd', d: 0.1 });
   for (let i = 0; i < n; i++) b += sq(32 + i * c, 84, c - 5, th.sq[Math.min(4, 1 + Math.floor(i / 10))], 'p', 0.6 + i * 0.06, 3);
   b += text(32, 150, `Writing objects: 100% (${n}/${n}), done.`, { size: 15, fill: th.sub, cls: 'fd', d: 3.1 });
@@ -446,13 +468,19 @@ async function footer(th) {
 }
 
 // ---------- write ----------
+// File names carry a short content hash, so GitHub's image cache always gets a fresh URL after a change.
 const outDir = path.join(here, 'cards');
+await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 const written = [];
+const files = {};
 async function both(name, fn) {
   for (const [mode, th] of Object.entries(THEMES)) {
     const svg = await fn(th);
-    await writeFile(path.join(outDir, `${name}-${mode}.svg`), svg);
+    const hash = createHash('sha1').update(svg).digest('hex').slice(0, 8);
+    const file = `${name}-${mode}-${hash}.svg`;
+    await writeFile(path.join(outDir, file), svg);
+    files[`${name}-${mode}`] = file;
   }
   written.push(name);
 }
@@ -473,7 +501,7 @@ await both('footer', footer);
 
 const alt = s => esc(s);
 const pic = (name, width, altText) =>
-  `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${name}-dark.svg"><source media="(prefers-color-scheme: light)" srcset="profile/cards/${name}-light.svg"><img src="profile/cards/${name}-dark.svg" width="${width}" alt="${alt(altText)}"></picture>`;
+  `<picture><source media="(prefers-color-scheme: dark)" srcset="profile/cards/${files[name + '-dark']}"><source media="(prefers-color-scheme: light)" srcset="profile/cards/${files[name + '-light']}"><img src="profile/cards/${files[name + '-dark']}" width="${width}" alt="${alt(altText)}"></picture>`;
 
 const lines = [
   '<div align="center">',
